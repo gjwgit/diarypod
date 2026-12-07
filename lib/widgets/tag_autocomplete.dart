@@ -8,11 +8,11 @@
 
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:gap/gap.dart';
 import 'package:markdown_tooltip/markdown_tooltip.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A labelled section header with an optional [MarkdownTooltip] info icon.
 Widget editSectionLabel(BuildContext context, String text, {String? tooltip}) {

@@ -24,6 +24,7 @@ Code](https://claude.com/product/claude-code).
 
 ## 1.2 Migrate to using Copier for Templates
 
++ Migrate to material_ui with solidui 2.0.2 [1.2.1 20261208 gjw]
 + Move to copier [1.2.0 20261101 gjw]
 
 ## 1.1 Review and tune

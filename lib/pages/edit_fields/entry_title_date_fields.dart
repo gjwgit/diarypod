@@ -11,11 +11,11 @@
 
 library;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:diarypod/constants/tooltips.dart';
 import 'package:diarypod/widgets/tag_autocomplete.dart';

@@ -10,10 +10,11 @@ library;
 
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
-
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:printing/printing.dart';
+
+import 'package:diarypod/widgets/legacy_material.dart';
 
 /// Push a full-screen PDF preview of [pdfBytes]. Sharing is replaced with a
 /// Save action; [onSaved] is called with the chosen save path (or null on
@@ -31,23 +32,25 @@ Future<void> showPdfPreviewPage({
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: PdfPreview(
-          build: (_) async => pdfBytes,
-          pdfFileName: pdfName,
-          canChangePageFormat: false,
-          canChangeOrientation: false,
-          canDebug: false,
-          allowSharing: false,
-          actions: [
-            PdfPreviewAction(
-              icon: const Icon(Icons.save_alt),
-              onPressed: (ctx, build, pageFormat) async {
-                final bytes = await build(pageFormat);
-                final path = await onSaveAs(bytes, pdfName);
-                onSaved(path);
-              },
-            ),
-          ],
+        body: legacyMaterial(
+          PdfPreview(
+            build: (_) async => pdfBytes,
+            pdfFileName: pdfName,
+            canChangePageFormat: false,
+            canChangeOrientation: false,
+            canDebug: false,
+            allowSharing: false,
+            actions: [
+              PdfPreviewAction(
+                icon: const Icon(Icons.save_alt),
+                onPressed: (ctx, build, pageFormat) async {
+                  final bytes = await build(pageFormat);
+                  final path = await onSaveAs(bytes, pdfName);
+                  onSaved(path);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     ),

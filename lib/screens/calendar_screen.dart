@@ -8,10 +8,9 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:gap/gap.dart';
 import 'package:markdown_tooltip/markdown_tooltip.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:solidui/solidui.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -22,6 +21,7 @@ import 'package:diarypod/pages/entry_edit.dart';
 import 'package:diarypod/screens/diary_io.dart';
 import 'package:diarypod/services/app_provider.dart';
 import 'package:diarypod/widgets/entry_tile.dart';
+import 'package:diarypod/widgets/legacy_material.dart';
 
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key});
@@ -132,39 +132,41 @@ class _CalendarScreenState extends State<CalendarScreen> {
     return Column(
       children: [
         // ── Calendar ───────────────────────────────────────────────────
-        TableCalendar<DiaryEntry>(
-          firstDay: DateTime(2010),
-          lastDay: DateTime(2035),
-          focusedDay: _focusedDay,
-          selectedDayPredicate: (d) => isSameDay(d, _selectedDay),
-          eventLoader: provider.entriesForDay,
-          calendarStyle: CalendarStyle(
-            todayDecoration: BoxDecoration(
-              color: cs.primary.withValues(alpha: 0.3),
-              shape: BoxShape.circle,
+        legacyMaterial(
+          TableCalendar<DiaryEntry>(
+            firstDay: DateTime(2010),
+            lastDay: DateTime(2035),
+            focusedDay: _focusedDay,
+            selectedDayPredicate: (d) => isSameDay(d, _selectedDay),
+            eventLoader: provider.entriesForDay,
+            calendarStyle: CalendarStyle(
+              todayDecoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.3),
+                shape: BoxShape.circle,
+              ),
+              selectedDecoration: BoxDecoration(
+                color: cs.primary,
+                shape: BoxShape.circle,
+              ),
+              markerDecoration: BoxDecoration(
+                color: cs.secondary,
+                shape: BoxShape.circle,
+              ),
             ),
-            selectedDecoration: BoxDecoration(
-              color: cs.primary,
-              shape: BoxShape.circle,
+            headerStyle: const HeaderStyle(
+              formatButtonVisible: false,
+              titleCentered: true,
             ),
-            markerDecoration: BoxDecoration(
-              color: cs.secondary,
-              shape: BoxShape.circle,
-            ),
-          ),
-          headerStyle: const HeaderStyle(
-            formatButtonVisible: false,
-            titleCentered: true,
-          ),
-          onDaySelected: (selected, focused) {
-            setState(() {
-              _selectedDay = selected;
+            onDaySelected: (selected, focused) {
+              setState(() {
+                _selectedDay = selected;
+                _focusedDay = focused;
+              });
+            },
+            onPageChanged: (focused) {
               _focusedDay = focused;
-            });
-          },
-          onPageChanged: (focused) {
-            _focusedDay = focused;
-          },
+            },
+          ),
         ),
         const Divider(),
 

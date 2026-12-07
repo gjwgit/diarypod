@@ -13,13 +13,13 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:gap/gap.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:diarypod/models/diary_entry.dart';
+import 'package:diarypod/widgets/legacy_material.dart';
 
 /// Show the reference panel. On wide screens it appears as a right-hand
 /// side sheet; on narrow screens as a draggable bottom sheet.
@@ -251,7 +251,7 @@ class _ReferencePanelBodyState extends State<_ReferencePanelBody> {
                     onSelectionChanged: (value) {
                       setState(() => _highlighted = value?.plainText ?? '');
                     },
-                    child: MarkdownBody(data: e.note),
+                    child: legacyMaterial(MarkdownBody(data: e.note)),
                   )
                 else
                   SelectableText(

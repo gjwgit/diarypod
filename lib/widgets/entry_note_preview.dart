@@ -8,9 +8,10 @@
 
 library;
 
-import 'package:flutter/material.dart';
-
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:diarypod/widgets/legacy_material.dart';
 
 /// Top-aligned Markdown rendering of [note], clipped to [height] so that
 /// every tile in the list keeps the same height regardless of note length.
@@ -35,41 +36,43 @@ class EntryNotePreview extends StatelessWidget {
         child: OverflowBox(
           alignment: Alignment.topLeft,
           maxHeight: double.infinity,
-          child: MarkdownBody(
-            data: note,
-            shrinkWrap: true,
-            styleSheet: MarkdownStyleSheet(
-              // The default 8px between blocks leaves the bullets of a list
-              // looking widely spaced in so small a preview, and the default
-              // bullet style is a size larger than the text beside it.
-              // 20260809 gjw
-              blockSpacing: 2,
-              listBullet: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              p: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              h1: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: cs.onSurfaceVariant,
-              ),
-              h2: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: cs.onSurfaceVariant,
-              ),
-              h3: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: cs.onSurfaceVariant,
-              ),
-              code: TextStyle(
-                fontSize: 11,
-                color: cs.onSurfaceVariant,
-                backgroundColor: cs.surfaceContainerHighest,
-              ),
-              blockquote: TextStyle(
-                fontSize: 12,
-                color: cs.onSurfaceVariant.withValues(alpha: 0.7),
-                fontStyle: FontStyle.italic,
+          child: legacyMaterial(
+            MarkdownBody(
+              data: note,
+              shrinkWrap: true,
+              styleSheet: MarkdownStyleSheet(
+                // The default 8px between blocks leaves the bullets of a list
+                // looking widely spaced in so small a preview, and the default
+                // bullet style is a size larger than the text beside it.
+                // 20260809 gjw
+                blockSpacing: 2,
+                listBullet: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                p: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                h1: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurfaceVariant,
+                ),
+                h2: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurfaceVariant,
+                ),
+                h3: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: cs.onSurfaceVariant,
+                ),
+                code: TextStyle(
+                  fontSize: 11,
+                  color: cs.onSurfaceVariant,
+                  backgroundColor: cs.surfaceContainerHighest,
+                ),
+                blockquote: TextStyle(
+                  fontSize: 12,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.7),
+                  fontStyle: FontStyle.italic,
+                ),
               ),
             ),
           ),
