@@ -22,6 +22,10 @@ This app has been pair programmed by [Graham
 Williams](https://togaware.com/Graham.Williams.html) and [Claude
 Code](https://claude.com/product/claude-code).
 
+## 1.3 Use Without a Pod
+
++ Use without a Pod, entries move to the Pod on first login [1.3.0 20261224 gjw]
+
 ## 1.2 Migrate to using Copier for Templates
 
 + Migrate to material_ui with solidui 2.0.2 [1.2.1 20261208 gjw]

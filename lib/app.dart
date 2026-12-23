@@ -38,7 +38,13 @@ import 'package:diarypod/constants/app.dart';
 // data vault on their chosen Solid server.
 
 class App extends StatefulWidget {
-  const App({super.key});
+  const App({super.key, this.skipLogin = true});
+
+  /// Whether to go straight into the app at start-up, rather than show the
+  /// login page. A saved session that can be restored goes straight in
+  /// either way. See PodLoginRecord.
+
+  final bool skipLogin;
 
   @override
   State<App> createState() => AppState();
@@ -76,7 +82,16 @@ class AppState extends State<App> {
         ),
       ),
       themeMode: solidThemeNotifier.themeMode,
+
+      // 20261224 gjw Login is NOT required to start, as for todopod and
+      // billipod. Entries are kept on this device until the user logs in to a
+      // Pod, from the status bar; they are then merged into the Pod. After
+      // that a saved session is restored at start-up (autoLogin), so the Pod
+      // is used by default. Once a Pod has been used, a session that cannot
+      // be restored stops at the login page instead, whose close button still
+      // goes into the app with the entries on this device.
       home: SolidLogin(
+        skipLogin: widget.skipLogin,
         appDirectory: appDir,
         title: appTitle.replaceAll(' - ', '\n'),
         image: const AssetImage('assets/images/app_image.jpg'),

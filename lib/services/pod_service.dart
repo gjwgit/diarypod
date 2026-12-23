@@ -27,15 +27,24 @@ class PodService {
 
   /// Load diary entries from the Pod.
   ///
-  /// Returns an empty list when the file does not yet exist.
-  static Future<List<DiaryEntry>> load() async {
+  /// Returns an empty list when the file does not yet exist, and null on any
+  /// other failure.
+  ///
+  /// 20261224 gjw The two are told apart so that entries kept on the device
+  /// are merged into a Pod that merely has no diary yet, but never written
+  /// over a Pod that could not be read. Before, any failure read as an empty
+  /// diary.
+
+  static Future<List<DiaryEntry>?> load() async {
     try {
       final content = await readPod(diaryFilePathSuffix);
       if (content.isEmpty) return [];
       return _parse(content);
+    } on ResourceNotExistException {
+      return [];
     } catch (e) {
       debugPrint('[PodService.load] $e');
-      return [];
+      return null;
     }
   }
 

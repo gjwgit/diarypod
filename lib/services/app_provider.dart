@@ -15,10 +15,11 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:diarypod/models/diary_entry.dart';
+import 'package:diarypod/services/entry_filter.dart';
+import 'package:diarypod/services/local_store.dart';
 import 'package:diarypod/services/pod_service.dart';
 
-/// Time-range filter for the diary list.
-enum DiaryTimeFilter { all, past, today, pastAndToday, upcoming }
+export 'package:diarypod/services/entry_filter.dart' show DiaryTimeFilter;
 
 class AppProvider extends ChangeNotifier {
   AppProvider();
@@ -28,10 +29,32 @@ class AppProvider extends ChangeNotifier {
   List<DiaryEntry> _entries = [];
   bool _loading = false;
   bool _testMode = false;
-  bool _hasLoaded = false;
+  String? _error;
+
+  // 20261224 gjw Where the entries live: on this device until a Pod login,
+  // then on the Pod. Set by AppScaffold once the login and security key are
+  // settled, so nothing is read from or written to a Pod we cannot decrypt.
+  // _fromPod notes where the entries now in memory were read from.
+
+  bool _onPod = false;
+  bool _fromPod = false;
 
   List<DiaryEntry> get entries => List.unmodifiable(_entries);
   bool get loading => _loading;
+
+  /// Why the last load failed, or null when it did not.
+
+  String? get error => _error;
+
+  /// True when entries are read from and written to the Pod, false while
+  /// they are kept on this device ([LocalStore]).
+
+  bool get onPod => _onPod;
+
+  void setOnPod(bool onPod) {
+    _onPod = onPod;
+    notifyListeners();
+  }
 
   /// All known tags across all entries, sorted.
   List<String> get allTags {
@@ -42,75 +65,14 @@ class AppProvider extends ChangeNotifier {
     return tags.toList()..sort();
   }
 
-  /// Entries sorted newest-event-first, optionally filtered.
-  /// Parse `tag:xxx` tokens from [query], returning the extracted tag names
-  /// and the remaining text query.
-  static ({List<String> tags, String text}) _parseQuery(String query) {
-    final tagRe = RegExp(r'tag:(\S+)', caseSensitive: false);
-    final tags = tagRe
-        .allMatches(query)
-        .map((m) => m.group(1)!.toLowerCase())
-        .toList();
-    final text = query.replaceAll(tagRe, '').trim();
-    return (tags: tags, text: text);
-  }
-
+  /// Entries sorted newest-event-first, optionally filtered: see
+  /// [filterEntries].
   List<DiaryEntry> filtered({
     String query = '',
     List<String> tags = const [],
     DiaryTimeFilter timeFilter = DiaryTimeFilter.all,
-  }) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final tomorrow = today.add(const Duration(days: 1));
-    var result = _entries.toList();
-    switch (timeFilter) {
-      case DiaryTimeFilter.past:
-        result = result.where((e) => e.eventDate.isBefore(today)).toList();
-      case DiaryTimeFilter.today:
-        result = result
-            .where(
-              (e) =>
-                  !e.eventDate.isBefore(today) &&
-                  e.eventDate.isBefore(tomorrow),
-            )
-            .toList();
-      case DiaryTimeFilter.upcoming:
-        result = result.where((e) => !e.eventDate.isBefore(tomorrow)).toList();
-      case DiaryTimeFilter.pastAndToday:
-        result = result.where((e) => e.eventDate.isBefore(tomorrow)).toList();
-      case DiaryTimeFilter.all:
-        break;
-    }
-    // Combine explicit tag filter with any tag:xxx tokens from the query.
-    final parsed = _parseQuery(query);
-    final allTagFilters = [...tags, ...parsed.tags];
-    if (allTagFilters.isNotEmpty) {
-      result = result
-          .where((e) => allTagFilters.every((t) => e.tags.contains(t)))
-          .toList();
-    }
-    if (parsed.text.isNotEmpty) {
-      final q = parsed.text.toLowerCase();
-      result = result
-          .where(
-            (e) =>
-                e.title.toLowerCase().contains(q) ||
-                e.note.toLowerCase().contains(q) ||
-                (e.location?.toLowerCase().contains(q) ?? false) ||
-                e.tags.any((t) => t.toLowerCase().contains(q)),
-          )
-          .toList();
-    }
-    // Upcoming entries: sort ascending (soonest first).
-    // All other filters: sort descending (most recent first).
-    if (timeFilter == DiaryTimeFilter.upcoming) {
-      result.sort((a, b) => a.eventDate.compareTo(b.eventDate));
-    } else {
-      result.sort((a, b) => b.eventDate.compareTo(a.eventDate));
-    }
-    return result;
-  }
+  }) =>
+      filterEntries(_entries, query: query, tags: tags, timeFilter: timeFilter);
 
   /// All entries that fall on [day] (same calendar date).
   List<DiaryEntry> entriesForDay(DateTime day) => _entries
@@ -124,31 +86,98 @@ class AppProvider extends ChangeNotifier {
 
   // ── Load / Save ─────────────────────────────────────────────────────────────
 
-  Future<void> loadFromPod() async {
-    if (_testMode || _hasLoaded) return;
-    _hasLoaded = true;
+  /// Load the entries from wherever they live ([onPod]).
+  ///
+  /// On the Pod, entries kept on this device before the login are merged in
+  /// and saved, then cleared from the device: see [_mergeLocal].
+  ///
+  /// 20261224 gjw No longer a one-shot. AppScaffold loads each time the app
+  /// is pushed over the login page, and again when a security key declined
+  /// at startup is entered later, which moves the entries to the Pod.
+
+  Future<void> load() async {
+    if (_testMode) return;
     _loading = true;
+    _error = null;
     notifyListeners();
     try {
-      _entries = await PodService.load();
+      if (!_onPod) {
+        _entries = await LocalStore.load();
+        _fromPod = false;
+        return;
+      }
+      final pod = await PodService.load();
+
+      // 20261224 gjw Only a Pod that answered takes the device entries. A
+      // failed read (null) leaves them on the device for the next load. The
+      // device entries are not kept in memory either, where a save would
+      // write them over the Pod diary that could not be seen.
+
+      if (pod == null) {
+        _error = 'Could not read the diary from your Pod.';
+        if (!_fromPod) _entries = [];
+        return;
+      }
+      _entries = pod;
+      _fromPod = true;
+      await _mergeLocal();
     } finally {
       _loading = false;
       notifyListeners();
     }
   }
 
+  /// Add the entries kept on this device to those just loaded from the Pod,
+  /// skipping any the Pod already has (by id, see [mergeLocalEntries]), save,
+  /// and clear the device.
+  ///
+  /// The device copy is cleared only after the Pod write succeeds.
+
+  Future<void> _mergeLocal() async {
+    final local = await LocalStore.load();
+    if (local.isEmpty) return;
+    final (merged, added) = mergeLocalEntries(_entries, local);
+    if (added > 0) {
+      _entries = merged..sort((a, b) => b.eventDate.compareTo(a.eventDate));
+      try {
+        await PodService.save(_entries);
+      } catch (e) {
+        debugPrint('[AppProvider] merge not saved, kept on device: $e');
+        return;
+      }
+    }
+    await LocalStore.clear();
+  }
+
+  /// Save the entries. Throws on failure, so that EntryEdit does not mark an
+  /// entry saved that was not.
+  ///
+  /// 20261224 gjw The save keeps its name, but writes to this device rather
+  /// than the Pod until [onPod] is set.
+
   Future<void> saveToPod() async {
     if (_testMode) return;
+    if (!_onPod) return LocalStore.save(_entries);
+
+    // 20261224 gjw Never write a diary that was not first read from the Pod.
+    // After a failed read the list in memory is empty, and saving it would
+    // replace the whole diary on the Pod. Refresh from the Pod first.
+
+    if (!_fromPod) {
+      throw StateError('The diary has not been read from your Pod yet.');
+    }
     await PodService.save(_entries);
   }
 
-  /// Clears all in-memory data and resets the one-shot load guard so the next
-  /// [loadFromPod] re-reads from the Pod. Call this on logout so a different
-  /// user logging in does not see the previous user's entries.
+  /// Clears all in-memory data and returns to the device, until the next
+  /// login settles where the entries live. Call this on logout so a
+  /// different user logging in does not see the previous user's entries,
+  /// and so nothing more is written to the Pod.
   void reset() {
     if (_testMode) return;
     _entries = [];
-    _hasLoaded = false;
+    _onPod = false;
+    _fromPod = false;
     _loading = false;
     notifyListeners();
   }
@@ -168,20 +197,14 @@ class AppProvider extends ChangeNotifier {
   /// another instance/app), false if the data was already up to date.
   ///
   /// Reusable "refresh from Pod" pattern: snapshot a signature, reload, compare.
-  /// Note: this bypasses the [loadFromPod] one-shot `_hasLoaded` guard so a
-  /// refresh always re-reads from the Pod.
+  ///
+  /// 20261224 gjw A Pod that could not be read throws, for the refresh dialog
+  /// to report, rather than reading as an empty diary.
   Future<bool> refreshFromPod() async {
     if (_testMode) return false;
     final before = _entriesSignature();
-    _loading = true;
-    notifyListeners();
-    try {
-      _entries = await PodService.load();
-      _hasLoaded = true;
-    } finally {
-      _loading = false;
-      notifyListeners();
-    }
+    await load();
+    if (_error != null) throw Exception(_error);
     final after = _entriesSignature();
     return before != after;
   }

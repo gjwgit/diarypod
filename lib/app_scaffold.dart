@@ -10,6 +10,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:solidpod/solidpod.dart' show isUserLoggedIn;
 import 'package:solidui/solidui.dart';
 
 import 'package:diarypod/constants/app.dart';
@@ -18,6 +19,7 @@ import 'package:diarypod/screens/import_screen.dart';
 import 'package:diarypod/screens/list_screen.dart';
 import 'package:diarypod/screens/upcoming_screen.dart';
 import 'package:diarypod/services/app_provider.dart';
+import 'package:diarypod/services/pod_login_record.dart';
 import 'package:diarypod/widgets/pod_refresh_action.dart';
 
 class AppScaffold extends StatefulWidget {
@@ -36,55 +38,66 @@ class _AppScaffoldState extends State<AppScaffold> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
   }
 
+  // 20261224 gjw Runs again each time the app is pushed over the login page,
+  // so a login (or logout) from within the app lands here too. Logged out,
+  // or with the security key declined, the entries live on this device; with
+  // a key in hand they live on the Pod, and load() merges the device entries
+  // in.
+
   Future<void> _init() async {
     if (!mounted) return;
     // Capture context-dependent objects before any await.
     final provider = context.read<AppProvider>();
 
     // Register a logout hook so that whenever the user logs out — via the app
-    // bar OR the status-bar login indicator — the in-memory entries and the
-    // one-shot load guard are cleared. Without this, logging back in as a
-    // different WebID (without restarting the app) shows the previous user's
-    // data because AppProvider lives above the login flow and its loadFromPod
-    // is guarded by _hasLoaded.
+    // bar OR the status-bar login indicator — the in-memory entries are
+    // cleared and the entries return to the device. Without this, logging
+    // back in as a different WebID (without restarting the app) shows the
+    // previous user's data because AppProvider lives above the login flow.
     SolidAuthHandler.instance.configure(
       SolidAuthConfig(onLogout: provider.reset),
     );
 
-    // Load data from Pod.
-    await provider.loadFromPod();
-    // Initialise encryption keys.
     try {
-      if (!mounted) return;
-      // 20261002 gjw Cancel on the security key prompt is not an error, and
-      // must not be treated as success.
-      //
-      // getKeyFromUserIfRequired returns false when the prompt was dismissed
-      // (solidui 1.3.0 widened it from void for exactly this). Before that,
-      // _isKeySaved was set true unconditionally, so the status bar claimed a
-      // cached key that was not there, and the Pod was then read with no key
-      // to decrypt it — "You must first set the security key!", once per
-      // file.
-      //
-      // Returning here leaves the user in the app with the prompt dismissed,
-      // which is what Cancel should mean. The key can still be entered from
-      // the status bar.
+      var onPod = false;
+      try {
+        onPod = await isUserLoggedIn();
+      } on Object catch (e) {
+        debugPrint('[AppScaffold] login state unknown, using device: $e');
+      }
 
-      // NOTE diarypod calls loadFromPod() BEFORE this, unlike the other
-      // apps, so there is nothing after the prompt to guard — recording the
-      // real answer is the whole fix here. That ordering is worth a look
-      // separately: it reads the Pod before the key is asked for.
+      // 20261224 gjw From now on, start-up shows the login page whenever the
+      // saved session cannot be restored. Recorded before the security key
+      // is asked for: a login whose key was declined is a login all the same.
 
-      final hasKey = await getKeyFromUserIfRequired(context, widget);
+      if (onPod) await PodLoginRecord.note();
+      if (onPod) {
+        if (!mounted) return;
+
+        // 20261002 gjw Cancel on the security key prompt is not an error, and
+        // must not be treated as success. getKeyFromUserIfRequired returns
+        // false when the prompt was dismissed, and the Pod is then not read
+        // with no key to decrypt it. The key can still be entered from the
+        // status bar.
+        //
+        // 20261224 gjw The Pod is now read only after the key is settled,
+        // where before it was read first, ahead of the prompt.
+
+        onPod = await getKeyFromUserIfRequired(context, widget);
+        if (!mounted) return;
+        setState(() => _isKeySaved = onPod);
+      }
       if (!mounted) return;
-      setState(() => _isKeySaved = hasKey);
+      provider.setOnPod(onPod);
+      await provider.load();
     } on Exception catch (e) {
-      debugPrint('[AppScaffold] key error: $e');
+      debugPrint('[AppScaffold] key/load error: $e');
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final onPod = context.watch<AppProvider>().onPod;
     return SolidScaffold(
       aboutConfig: SolidAboutConfig(
         applicationName: appName,
@@ -100,11 +113,13 @@ class _AppScaffoldState extends State<AppScaffold> {
           ''',
         text: '''
 
-          DiaryPod is a personal diary and meeting-notes manager that stores
-          your entries encrypted in your personal Solid Pod, so your data
-          stays under your control. Your Solid Pod can be hosted on any Solid
-          server and being encrypted it is protected against casual access by
-          anyone, including the server administrators.
+          DiaryPod is a personal diary and meeting-notes manager. Log in to
+          your personal Solid Pod and your entries are stored there
+          encrypted, so your data stays under your control. Your Solid Pod
+          can be hosted on any Solid server and being encrypted it is
+          protected against casual access by anyone, including the server
+          administrators. Without a Pod your entries are kept on this device,
+          and move to your Pod when you first log in.
 
           ### Key features
 
@@ -116,6 +131,7 @@ class _AppScaffoldState extends State<AppScaffold> {
           - PDF export of your diary for any date range
           - Export and import entries as JSON
           - Import and export Markdown files
+          - Use without a Pod, with your entries kept on this device
           - Security key management for encrypted data
           - Theme switching (light / dark / system)
 
@@ -134,11 +150,14 @@ class _AppScaffoldState extends State<AppScaffold> {
           changelogUrl:
               'https://github.com/gjwgit/diarypod/blob/dev/CHANGELOG.md',
         ),
+        // 20261224 gjw Refresh from the Pod only while the entries are on it.
+
         actions: [
-          buildPodRefreshAction(
-            context: context,
-            onRefresh: context.read<AppProvider>().refreshFromPod,
-          ),
+          if (onPod)
+            buildPodRefreshAction(
+              context: context,
+              onRefresh: context.read<AppProvider>().refreshFromPod,
+            ),
         ],
       ),
       menu: const [
@@ -175,7 +194,22 @@ class _AppScaffoldState extends State<AppScaffold> {
         securityKeyStatus: SolidSecurityKeyStatus(
           isKeySaved: _isKeySaved,
           title: '$appName Security Keys',
-          onKeyStatusChanged: (hasKey) => setState(() => _isKeySaved = hasKey),
+          onKeyStatusChanged: (hasKey) {
+            final was = _isKeySaved;
+            setState(() => _isKeySaved = hasKey);
+
+            // 20261224 gjw A key entered later, after it was declined at
+            // startup, moves the entries from the device to the Pod. A key
+            // can outlive a logout, so the login is checked as well.
+
+            if (hasKey && !was) {
+              final provider = context.read<AppProvider>();
+              isUserLoggedIn().then((loggedIn) {
+                if (loggedIn) provider.setOnPod(true);
+                provider.load();
+              });
+            }
+          },
         ),
       ),
     );

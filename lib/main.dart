@@ -37,6 +37,7 @@ import 'package:window_manager/window_manager.dart';
 import 'package:diarypod/app.dart';
 import 'package:diarypod/constants/app.dart';
 import 'package:diarypod/services/app_provider.dart';
+import 'package:diarypod/services/pod_login_record.dart';
 
 // 20260520 gjw Below is the main entry point for the application. For main()
 // we require [async] because we asynchronously [await] the window manager as
@@ -92,7 +93,15 @@ void main() async {
   // the root of the widget tree. AppProvider is provided here so the entire
   // tree (App -> AppScaffold -> screens -> Home) can read and watch it.
 
+  // 20261224 gjw Skip the login page only on a device that has never been
+  // logged in to a Pod from DiaryPod. See PodLoginRecord.
+
+  final skipLogin = !await PodLoginRecord.seen();
+
   runApp(
-    ChangeNotifierProvider(create: (_) => AppProvider(), child: const App()),
+    ChangeNotifierProvider(
+      create: (_) => AppProvider(),
+      child: App(skipLogin: skipLogin),
+    ),
   );
 }

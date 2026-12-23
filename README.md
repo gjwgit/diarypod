@@ -17,7 +17,9 @@ blogging tool supporting note taking during meetings.  It can also
 keep track of upcoming events. You can search your notes and you can
 include tags for each note. All data is stored securely and privately
 on your personal online data store
-([Pod](https://solidproject.org/about)). The app is supported by
+([Pod](https://solidproject.org/about)). A Pod is optional: you can
+start using DiaryPod straight away, with your entries kept on your
+device until you log in. The app is supported by
 [Togaware](https://togaware.com) and implemented by [Graham
 Williams](https://togaware.com/Graham.Williams.html) pair coding with
 [Claude Code](https://claude.com/product/claude-code) using
@@ -38,7 +40,7 @@ many more apps using the Solid ecosystem.
 
 The latest version of the app can be run online at
 [diarypod.solidcommunity.au](https://diarypod.solidcommunity.au) with no
-installation required though requiring a Bluelink login, or downloaded
+installation required (a Solid login is optional), or downloaded
 and installed for your platform from the [Solid Community
 AU](https://solidcommunity.au) repository:
 
@@ -80,3 +82,21 @@ securely and privately in personal online data stores (PODs) on Solid
 servers on the cloud we can be free to collect our personal
 information and store it securely while having access to it from any
 where on any of our devices.
+
+## Data and privacy
+
+Your entries are stored in your Solid Pod, encrypted, as `diary.ttl`
+in the app's `diarypod` directory. You log in to your Pod from the
+login page or the status bar, and your security key is managed from
+the status bar.
+
+Until you log in to a Pod (or if you decline the security key) your
+entries are kept on this device instead, unencrypted in the app's
+private storage. On a device that has never been logged in to a Pod
+DiaryPod opens straight into the app, and the close button on the
+login page does the same. The first time you log in with your
+security key, the entries on the device are added to those on the
+Pod (an entry the Pod already has, by id, keeps its Pod copy), saved
+to the Pod, and removed from the device. After that DiaryPod starts
+with your Pod, showing the login page if the saved session has
+expired.
