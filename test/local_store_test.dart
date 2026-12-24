@@ -14,7 +14,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:diarypod/models/diary_entry.dart';
 import 'package:diarypod/services/app_provider.dart';
 import 'package:diarypod/services/local_store.dart';
-import 'package:diarypod/services/pod_login_record.dart';
 
 DiaryEntry _entry(String id, {String? title, String note = '', int day = 24}) {
   final when = DateTime(2026, 12, day, 9);
@@ -144,18 +143,6 @@ void main() {
 
       expect(provider.onPod, isFalse);
       expect(provider.entries, isEmpty);
-    });
-  });
-
-  group('PodLoginRecord', () {
-    test('is not seen on a fresh device', () async {
-      expect(await PodLoginRecord.seen(), isFalse);
-    });
-
-    test('is seen once noted', () async {
-      await PodLoginRecord.note();
-
-      expect(await PodLoginRecord.seen(), isTrue);
     });
   });
 }

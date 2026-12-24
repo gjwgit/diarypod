@@ -38,13 +38,7 @@ import 'package:diarypod/constants/app.dart';
 // data vault on their chosen Solid server.
 
 class App extends StatefulWidget {
-  const App({super.key, this.skipLogin = true});
-
-  /// Whether to go straight into the app at start-up, rather than show the
-  /// login page. A saved session that can be restored goes straight in
-  /// either way. See PodLoginRecord.
-
-  final bool skipLogin;
+  const App({super.key});
 
   @override
   State<App> createState() => AppState();
@@ -89,9 +83,9 @@ class AppState extends State<App> {
       // that a saved session is restored at start-up (autoLogin), so the Pod
       // is used by default. Once a Pod has been used, a session that cannot
       // be restored stops at the login page instead, whose close button still
-      // goes into the app with the entries on this device.
+      // goes into the app with the entries on this device. solidui 2.3 now
+      // keeps the Pod login record and decides the start-up (skipLogin unset).
       home: SolidLogin(
-        skipLogin: widget.skipLogin,
         appDirectory: appDir,
         title: appTitle.replaceAll(' - ', '\n'),
         image: const AssetImage('assets/images/app_image.jpg'),

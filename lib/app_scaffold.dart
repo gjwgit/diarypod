@@ -10,7 +10,6 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:solidpod/solidpod.dart' show isUserLoggedIn;
 import 'package:solidui/solidui.dart';
 
 import 'package:diarypod/constants/app.dart';
@@ -19,7 +18,6 @@ import 'package:diarypod/screens/import_screen.dart';
 import 'package:diarypod/screens/list_screen.dart';
 import 'package:diarypod/screens/upcoming_screen.dart';
 import 'package:diarypod/services/app_provider.dart';
-import 'package:diarypod/services/pod_login_record.dart';
 import 'package:diarypod/widgets/pod_refresh_action.dart';
 
 class AppScaffold extends StatefulWidget {
@@ -66,11 +64,6 @@ class _AppScaffoldState extends State<AppScaffold> {
         debugPrint('[AppScaffold] login state unknown, using device: $e');
       }
 
-      // 20261224 gjw From now on, start-up shows the login page whenever the
-      // saved session cannot be restored. Recorded before the security key
-      // is asked for: a login whose key was declined is a login all the same.
-
-      if (onPod) await PodLoginRecord.note();
       if (onPod) {
         if (!mounted) return;
 

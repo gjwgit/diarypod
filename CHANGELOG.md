@@ -24,6 +24,7 @@ Code](https://claude.com/product/claude-code).
 
 ## 1.3 Use Without a Pod
 
++ Pod login record now kept by solidui 2.3 [1.3.1 20261224 gjw]
 + Use without a Pod, entries move to the Pod on first login [1.3.0 20261224 gjw]
 
 ## 1.2 Migrate to using Copier for Templates
